@@ -314,6 +314,22 @@ void StratusAudioProcessor::setStateInformation (const void* data, int sizeInByt
             currentProgram = tree.getProperty ("program", 0);
             apvts.replaceState (tree);
             presetManager.syncIndexFromName();
+
+            // replaceState skips parameters whose stored value already matches the
+            // (snapped) current value, which can leave e.g. a bool's raw normalised
+            // value at 0.28 instead of 0. Push every parameter to its restored value.
+            for (auto* p : getParameters())
+            {
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                {
+                    if (auto* raw = apvts.getRawParameterValue (rp->paramID))
+                    {
+                        const float normalised = rp->convertTo0to1 (raw->load());
+                        if (std::abs (normalised - rp->getValue()) > 1.0e-6f)
+                            rp->setValueNotifyingHost (normalised);
+                    }
+                }
+            }
         }
     }
 }
